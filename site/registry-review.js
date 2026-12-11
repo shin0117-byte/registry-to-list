@@ -1,7 +1,7 @@
 (function(root){
 'use strict';
 let api,toolbar,count,previous,next,filter,picker,list,current=-1,last,only=false,mode='work';
-const names={name:'姓名',address:'地址',numerator:'持分',denominator:'持分',date:'原因發生日期',reason:'登記原因',note:'備註／組別',registrationSequence:'他項登記次序',holder:'他項登記權利人',creditRatio:'債權額比例',amount:'擔保債權總金額',duration:'存續期間',collateralParcels:'共同擔保地號'};
+const names={name:'姓名',id:'身分證字號／統一編號',address:'地址',numerator:'持分',denominator:'持分',date:'原因發生日期',reason:'登記原因',note:'備註／組別',registrationSequence:'他項登記次序',holder:'他項登記權利人',creditRatio:'債權額比例',amount:'擔保債權總金額',duration:'存續期間',collateralParcels:'共同擔保地號'};
 const button=(text,action)=>{const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=text;b.onclick=action;return b;};
 function focus(index){
  if(!list.length)return;current=(index+list.length)%list.length;const item=list[current];let tr=item.kind==='right'?document.querySelectorAll('#otherRightsDetails tbody tr')[item.index]:api.rows.children[item.index],field=tr?.querySelector('[data-key="'+item.key+'"]');
@@ -29,7 +29,7 @@ function refresh(summary){
 }
 function bind(tr){
  if(!api)return;const original=button('原文',()=>open(tr,tr.closest('tbody')===api.rows?'address':'holder'));original.className='source-open';tr.lastElementChild.append(original);
- for(const input of tr.querySelectorAll('textarea[data-key]'))input.addEventListener('dblclick',()=>{if(input.classList.contains('review-field'))open(tr,input.dataset.key);});
+ for(const input of tr.querySelectorAll('textarea[data-key],input[data-key="id"]'))input.addEventListener('dblclick',()=>{if(input.dataset.key==='id'||input.classList.contains('review-field'))open(tr,input.dataset.key);});
 }
 let dialog,canvas,overlay,pane,status,pageSelect,fieldSelect,result,read,apply,target,selected,sourcePages=[],pageToken=0,renderTask;
 function makeDialog(){
