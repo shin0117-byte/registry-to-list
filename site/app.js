@@ -366,7 +366,8 @@ async function runOcr() {
  if(!state.files.length)return;
  const button=$('#ocrBtn'),mode=$('#readMode').value;button.disabled=true;button.textContent='讀取文件中…';setProgress(0,'正在讀取 PDF 與分析頁面');
  try{
-  const source=await collectSourceContent(state.files,mode,(current,total)=>setProgress(current/total*20,`正在分析第 ${current}/${total} 頁`));
+  const inputFiles=mode!=='direct'&&typeof RegistryPhoto!=='undefined'?await RegistryPhoto.prepare(state.files):state.files;
+  const source=await collectSourceContent(inputFiles,mode,(current,total)=>setProgress(current/total*20,`正在分析第 ${current}/${total} 頁`));
   state.reviewSource={pages:source.pages,regions:new Map()};let results=[];
   if(source.images.length){await validateOcrAccess();setOcrEngine('Google Cloud Vision');if($('#fadeWatermark').checked)await prepareWatermarkImages(source.images,setProgress);results=(await runGoogleOcr(source.images,setProgress)).pageResults||[];}
   setProgress(96,'正在安全解析土地與權利人資料');const parsed=await RegistryPrivate.parse(source.pages,results,mode);
