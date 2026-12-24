@@ -133,21 +133,27 @@ function updateRow(event) {
   const name = tr.querySelector('[data-key="name"]'); name.value = formatOwnerName(name.value, id);
   updateAll();
 }
+function propertyIsBuilding(){return $('#propertyType')?.value==='building';}
+function syncPropertyFields(){
+ const building=propertyIsBuilding();const heading=$('#propertyHeading'),numberLabel=$('#propertyNumberLabel'),areaLabel=$('#propertyAreaLabel');if(heading)heading.textContent=building?'建物資料':'土地資料';if(numberLabel)numberLabel.textContent=building?'建號':'地號';if(areaLabel)areaLabel.textContent=building?'建物合計面積（m²）':'總面積（m²）';
+ for(const node of document.querySelectorAll?.('[data-land-only]')||[])node.hidden=building;for(const node of document.querySelectorAll?.('[data-building-only]')||[])node.hidden=!building;
+}
 function updateAll() {
+  syncPropertyFields();
   const area = Number($('#area').value) || 0;
   [...rows.children].forEach((tr, index) => {
     tr.querySelector('.serial').textContent = index + 1;
     const up=tr.querySelector('.move-up'),down=tr.querySelector('.move-down');
     if(up)up.disabled=index===0;if(down)down.disabled=index===rows.children.length-1;
     const fraction=validShare({numerator:tr.querySelector('[data-key="numerator"]').value,denominator:tr.querySelector('[data-key="denominator"]').value});
-    tr.querySelector('.share-area').textContent = fraction ? (area * Number(fraction.numerator) / Number(fraction.denominator) * .3025).toFixed(2) : '—';
+    tr.querySelector('.share-area').textContent = fraction && (!propertyIsBuilding()||$('#area').value!=='') ? (area * Number(fraction.numerator) / Number(fraction.denominator) * .3025).toFixed(2) : '—';
     tr.querySelector('.gender').textContent = genderFromId(tr.querySelector('[data-key="id"]').value);
   });
   mergeCommonCells();
   for(const id of ['#printBtn','#exportBtn']){const button=$(id);if(button){button.disabled=state.needsSourceRebuild;button.title=state.needsSourceRebuild?'舊草稿缺少主登記關聯，請先重新匯入原謄本':'';}}
   const summary=RegistryModel.reviewSnapshot({rows:getData(),fields:{area},otherRights:state.otherRights});
   $('#totalArea').textContent = summary.area;
-  $('#totalRatio').textContent = (summary.calculationComplete?'持分合計 ':'已確認持分小計 ')+summary.percent+'%　土地總面積 '+summary.landArea+' 坪'+(summary.complete?'':'（有未確認資料）');
+  $('#totalRatio').textContent = (summary.calculationComplete?'持分合計 ':'已確認持分小計 ')+summary.percent+'%　'+(propertyIsBuilding()?'建物':'土地')+'總面積 '+summary.landArea+' 坪'+(summary.complete?'':'（有未確認資料）');
   renderRegistrySummary(summary);
   renderOtherRights();
   if(typeof RegistryReview!=='undefined')RegistryReview.refresh(summary);
@@ -191,7 +197,7 @@ function buildExportRows(items,area) {
 }
 function summaryHtml(summary) {
  const header='<tr><th>組號</th><th>清冊次序</th><th>主登記次序</th><th>筆數</th><th>共同持分</th><th>合計坪數</th><th>核對</th></tr>';
- return (state.needsSourceRebuild?'<p class="draft-warning" role="alert">目前載入舊版草稿，缺少主登記次序，組別無法自動復原。請選擇原謄本後重新辨識；舊草稿會先保留備份。<button type="button" onclick="document.querySelector(\'#sourceFile\').click()">選擇原謄本重建</button></p>':'')+'<p>共 '+summary.recordCount+' 筆；'+(summary.calculationComplete?'持分合計 ':'已確認持分小計 ')+summary.percent+'%，換算 '+summary.area+' 坪。土地總面積 '+summary.landArea+' 坪。</p>'+
+ return (state.needsSourceRebuild?'<p class="draft-warning" role="alert">目前載入舊版草稿，缺少主登記次序，組別無法自動復原。請選擇原謄本後重新辨識；舊草稿會先保留備份。<button type="button" onclick="document.querySelector(\'#sourceFile\').click()">選擇原謄本重建</button></p>':'')+'<p>共 '+summary.recordCount+' 筆；'+(summary.calculationComplete?'持分合計 ':'已確認持分小計 ')+summary.percent+'%，換算 '+summary.area+' 坪。'+(propertyIsBuilding()?'建物':'土地')+'總面積 '+summary.landArea+' 坪。</p>'+
   (summary.groups.length?'<table class="group-table"><thead>'+header+'</thead><tbody>'+summary.groups.map(g=>'<tr>'+[g.label,g.rows.join('、'),g.registrationSequences.join('、'),g.expectedCount?g.memberCount+'／'+g.expectedCount:g.memberCount,g.numerator+'／'+g.denominator,g.area,g.status].map(v=>'<td>'+escapeXml(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p>無公同共有組別。</p>')+
   (summary.managers.length?'<h3>管理者資料</h3><table class="group-table"><thead><tr><th>清冊次序</th><th>所有權人</th><th>管理者</th><th>管理者地址</th></tr></thead><tbody>'+summary.managers.map(m=>'<tr>'+[m.row,m.owner,m.name,m.address].map(v=>'<td>'+escapeXml(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'')+
   (summary.issues.length?'<details open><summary>待核對 '+summary.issues.length+' 項</summary><ul>'+summary.issues.map(issue=>'<li>'+escapeXml(issue)+'</li>').join('')+'</ul></details>':'');
@@ -210,9 +216,9 @@ function renderOtherRights() {
  });
 }
 function printableHtml() {
- const title=[$('#district').value,$('#section').value,$('#parcel').value].join('')+'地號清冊',items=getData(),area=Number($('#area').value)||0;
+ const title=[$('#district').value,$('#section').value,$('#parcel').value].join('')+(propertyIsBuilding()?'建號清冊':'地號清冊'),items=getData(),area=Number($('#area').value)||0;
  const headers=['次序','姓名','地址','持分','持分坪數','原因發生日期<br>（民國）','登記原因','備註／組號'];
- return '<h1>'+escapeXml(title)+'</h1><p>土地總面積：'+area+' m²（'+(area*.3025).toFixed(2)+' 坪）　'+escapeXml(landValueLabel())+escapeXml($('#value').value)+' 元／m²</p><p>依原謄本排序；相同組號為同一公同共有關係，持分另列組別合計。</p><table class="print-owner-table"><colgroup>'+RegistryModel.ownerColumnPercentages.map(n=>'<col style="width:'+n+'%">').join('')+'</colgroup><thead><tr>'+headers.map((x,i)=>'<th'+(i===5?' class="date-heading"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+buildExportRows(items,area)+'</tbody></table>'+(state.otherRights.length?'<h2>他項權利明細</h2>'+otherRightsHtml():'')+'<h2>共有組別合計與核對</h2>'+summaryHtml(RegistryModel.summary(items,area));
+ return '<h1>'+escapeXml(title)+'</h1><p>'+(propertyIsBuilding()?'建物':'土地')+'總面積：'+area+' m²（'+(area*.3025).toFixed(2)+' 坪）'+(propertyIsBuilding()?'': '　'+escapeXml(landValueLabel())+escapeXml($('#value').value)+' 元／m²')+'</p>'+RegistryModel.propertyDetails(captureSingleSnapshot().fields).map(value=>'<p>'+escapeXml(value)+'</p>').join('')+'<p>依原謄本排序；相同組號為同一公同共有關係，持分另列組別合計。</p><table class="print-owner-table"><colgroup>'+RegistryModel.ownerColumnPercentages.map(n=>'<col style="width:'+n+'%">').join('')+'</colgroup><thead><tr>'+headers.map((x,i)=>'<th'+(i===5?' class="date-heading"':'')+'>'+x+'</th>').join('')+'</tr></thead><tbody>'+buildExportRows(items,area)+'</tbody></table>'+(state.otherRights.length?'<h2>他項權利明細</h2>'+otherRightsHtml():'')+'<h2>共有組別合計與核對</h2>'+summaryHtml(RegistryModel.summary(items,area));
 }
 function preparePrintView() {
  document.querySelector('#registryPrintSheet')?.remove();
@@ -247,7 +253,7 @@ function restoreDraft() {
  try{
   const draft=typeof RegistryScanHistory!=='undefined'?recentScanStore().current():JSON.parse(localStorage.getItem('registry-draft'));if(!draft)return;
   state.needsSourceRebuild=RegistryModel.legacyDraft(draft);state.sourceFiles=draft.sourceFiles||[];state.otherRights=draft.otherRights||[];state.project=draft.project||null;state.draftRevision=draft.revision||'';
-  Object.entries(draft.fields||{}).forEach(([k,v])=>{const field=$('#'+k);if(field)field.value=v;});
+  Object.entries(draft.fields||{}).forEach(([k,v])=>{const field=$('#'+k);if(field)field.value=k==='propertyType'?(v||'land'):v;});
   (draft.rows||[]).forEach(r=>addRow([r.name,r.id||'',r.address,r.numerator,r.denominator,r.date,r.reason,r.note],r));
   if(draft.savedAt)showSavedStatus(draft);
  }catch(error){const node=$('#saveStatus');if(node)node.textContent='無法讀取已儲存清冊：'+error.message;}
@@ -299,7 +305,7 @@ async function exportPdf() {
   finally{button.disabled=false;button.textContent=label;}
 }
 function captureSingleSnapshot() {
-  const fields=['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building'];
+  const fields=['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building','propertyType','mainArea','accessoryArea','commonArea','buildingAddress','siteParcels','buildingUse','buildingMaterial','buildingDate','buildingFloor','buildingFloors','accessoryDetails','commonDetails'];
   return {schemaVersion:2,needsSourceRebuild:state.needsSourceRebuild,sourceFiles:state.sourceFiles,otherRights:state.otherRights,fields:Object.fromEntries(fields.map(k=>[k,$('#'+k).value])),rows:getData()};
 }
 function captureSnapshot() {
@@ -312,7 +318,7 @@ function currentProject(){
 }
 function loadSingleLand(snapshot){
  const paused=state.savingPaused;state.savingPaused=true;state.needsSourceRebuild=RegistryModel.legacyDraft(snapshot);state.sourceFiles=snapshot.sourceFiles||[];state.otherRights=snapshot.otherRights||[];
- for(const key of ['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building'])$('#'+key).value=snapshot.fields?.[key]||'';
+ for(const key of ['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building','propertyType','mainArea','accessoryArea','commonArea','buildingAddress','siteParcels','buildingUse','buildingMaterial','buildingDate','buildingFloor','buildingFloors','accessoryDetails','commonDetails'])$('#'+key).value=snapshot.fields?.[key]||(key==='propertyType'?'land':'');
  rows.replaceChildren();for(const r of snapshot.rows||[])addRow([r.name,r.id,r.address,r.numerator,r.denominator,r.date,r.reason,r.note],r);
  state.files=[];const file=$('#sourceFile');if(file)file.value='';const list=$('#fileList');if(list)list.innerHTML='';
  updateAll();state.savingPaused=paused;
@@ -326,7 +332,7 @@ function loadRecentScan(id){
     // Save first: if storage is unavailable, leave the visible current list unchanged.
     const saved=recentScanStore().saveCurrent(entry.snapshot,state.draftRevision);state.draftRevision=saved.revision;
     state.savingPaused=true;state.sourceFiles=entry.snapshot.sourceFiles||[];state.otherRights=entry.snapshot.otherRights||[];state.project=entry.snapshot.project||null;state.needsSourceRebuild=RegistryModel.legacyDraft(entry.snapshot);rows.replaceChildren();
-    for(const [key,value] of Object.entries(entry.snapshot.fields))$('#'+key).value=value;
+    for(const [key,value] of Object.entries(entry.snapshot.fields))$('#'+key).value=key==='propertyType'?(value||'land'):value;
     for(const r of entry.snapshot.rows)addRow([r.name,r.id,r.address,r.numerator,r.denominator,r.date,r.reason,r.note],r);
     state.savingPaused=false;state.unsaved=false;state.lastSavedContent=JSON.stringify(captureSnapshot());updateAll();showSavedStatus(saved);toast('已載入清冊，不會重掃或扣點');
   }catch(error){state.savingPaused=false;toast('紀錄載入失敗：'+error.message);}
@@ -381,7 +387,7 @@ function applyPrivateSnapshots(snapshots){
  if(!Array.isArray(snapshots)||!snapshots.length)throw new Error('未找到土地資料，原清冊已保留');
  localStorage.setItem('registry-draft-before-reimport',JSON.stringify(captureSnapshot()));
  const project=RegistryMulti.upsert(currentProject(),snapshots);project.activeKey=project.lands.find(land=>RegistryMulti.key(land.snapshot.fields)===RegistryMulti.key(snapshots[0].fields)).key;if(snapshots.length>1)project.view='multi';
- state.project=project;loadSingleLand(snapshots[0]);persistCurrentDraft(true);toast('已整理 '+snapshots.length+' 筆土地；可切換單筆清冊或多筆總表');
+ state.project=project;loadSingleLand(snapshots[0]);persistCurrentDraft(true);toast('已整理 '+snapshots.length+' 筆清冊，可切換單筆清冊或多筆總表');
 }
 function blobToBase64(blob) { return new Promise((resolve, reject) => { const reader = new FileReader(); reader.onerror = reject; reader.onload = () => resolve(reader.result.split(',')[1]); reader.readAsDataURL(blob); }); }
 async function collectSourceContent(files, mode, progress, loadPdf = () => import('./vendor/pdf.mjs'), plan = (pages,mode) => RegistryPrivate.plan(pages,mode)) {
@@ -477,6 +483,8 @@ function landValueLabel() {
   return ($('#valuePeriod').value ? $('#valuePeriod').value+'　' : '')+'公告現值：';
 }
 $('#ocrBtn').addEventListener('click', runOcr);
+$('#propertyType').addEventListener('change',()=>{syncPropertyFields();updateAll();});
+for(const key of ['mainArea','accessoryArea','commonArea'])$('#'+key).addEventListener('input',()=>{if(!propertyIsBuilding())return;const parts=['mainArea','accessoryArea','commonArea'].map(name=>$('#'+name).value);$('#area').value=parts.every(value=>value!==''&&Number.isFinite(Number(value))&&Number(value)>=0)?String(Number(parts.reduce((sum,value)=>sum+Number(value),0).toFixed(6))):'';updateAll();});
 
 if(typeof RegistryReview!=='undefined')RegistryReview.init({rows,source:()=>state.reviewSource,attach:async files=>{const source=await collectSourceContent(files,'direct',()=>{});state.reviewSource={pages:source.pages,regions:new Map()};}});
 if(typeof RegistryMultiUI!=='undefined')RegistryMultiUI.init({project:currentProject,set:project=>{state.project=project;},load:loadSingleLand,save:()=>{updateAll();persistCurrentDraft();},date:exportDateSuffix,message:toast});

@@ -7,7 +7,7 @@ const rowHeight=index=>index===0?'auto':26;
 const layout={hLineWidth:()=>.5,vLineWidth:()=>.5,hLineColor:()=>'#9baeb5',vLineColor:()=>'#9baeb5',paddingLeft:()=>4,paddingRight:()=>4,paddingTop:()=>4,paddingBottom:()=>4};
 function definition(snapshot){
  const f=snapshot.fields,items=snapshot.rows,area=Number(f.area)||0,model=root.RegistryModel;
- const summary=model.reviewSnapshot(snapshot),title=[f.district,f.section,f.parcel].map(text).join('')+'地號清冊';
+ const summary=model.reviewSnapshot(snapshot),title=model.propertyTitle(f);
  const mode=snapshot.exportMode||root.RegistryReview?.mode()||'work';
  const available=841.89-48-64-4.5;
  const percentages=model.ownerColumnPercentages;
@@ -30,15 +30,15 @@ function definition(snapshot){
  const content=[
   {text:title,fontSize:16,bold:true,alignment:'center',margin:[0,0,0,8]},
   ...(!summary.complete?[{text:(mode==='formal'?'正式清冊版':'工作校對版')+'｜尚有 '+summary.reviewFieldCount+' 個欄位、'+summary.unconfirmedGroupCount+' 組關聯待核對',color:'#9a4e25',fontSize:10,margin:[0,0,0,7]}]:[]),
-  {text:'土地總面積：'+text(f.area||'—')+' m²（'+summary.landArea+' 坪）　'+text(f.valuePeriod)+' 公告現值：'+text(f.value||'—')+' 元／m²',margin:[0,0,0,5]},
-  {text:'使用分區：'+text(f.zoning||'—')+'　使用地類別：'+text(f.landCategory||'—'),margin:[0,0,0,5]},
+  {text:model.propertyLabel(f)+'總面積：'+text(f.area||'—')+' m²（'+summary.landArea+' 坪）'+(model.propertyType(f)==='land'?'　'+text(f.valuePeriod)+' 公告現值：'+text(f.value||'—')+' 元／m²':''),margin:[0,0,0,5]},
+  ...(model.propertyType(f)==='building'?model.propertyDetails(f).map(value=>({text:wrap(value),margin:[0,0,0,5]})):[{text:'使用分區：'+text(f.zoning||'—')+'　使用地類別：'+text(f.landCategory||'—'),margin:[0,0,0,5]}]),
   ...(f.building?[{text:'補充資訊：'+text(f.building),margin:[0,0,0,5]}]:[]),
   {text:'依原謄本順序列示；相同組號為同一公同共有關係，共同持分於組別合計只計一次。',fontSize:9,margin:[0,0,0,8]},
   {table:{headerRows:1,widths,body,heights:rowHeight,dontBreakRows:false},layout},
   ...((snapshot.otherRights||[]).length?[
    {text:'他項權利明細',fontSize:13,bold:true,alignment:'center',margin:[0,14,0,6]},
    {table:{headerRows:1,widths:[12,18,10,18,20,22].map(n=>(841.89-48-48-3.5)*n/100),body:[
-    model.otherRightHeaders.map(value=>({text:value,fillColor:'#e4efed',alignment:'center',bold:true})),
+    model.otherRightHeaders.map((value,index)=>({text:model.propertyType(f)==='building'&&index===5?'共同擔保地號／建號':value,fillColor:'#e4efed',alignment:'center',bold:true})),
     ...snapshot.otherRights.map(item=>model.otherRightValues(item).map((value,index)=>({text:wrap(value),alignment:[2,3].includes(index)?'right':'left'})))
    ],dontBreakRows:false},layout}
   ]:[]),
@@ -67,7 +67,7 @@ function projectDefinition(project){
   const matrixLayout={...layout,paddingLeft:()=>padding,paddingRight:()=>padding};
   const cellText=(value,column)=>{const limit=Math.max(1,Math.floor(cellWidths[column]/6));return text(value).replace(new RegExp('[A-Za-z0-9]{'+(limit+1)+',}','g'),value=>value.match(new RegExp('.{1,'+limit+'}','g')).join('\n'));};
   content.push({text:title,fontSize:16,bold:true,alignment:'center',margin:[0,0,0,8]},
-   {text:'共 '+report.landCount+' 筆土地、'+report.people.length+' 列姓名彙整｜全部地號對照',margin:[0,0,0,6]},
+   {text:'共 '+report.landCount+(project.lands.some(land=>land.snapshot.fields.propertyType==='building')?' 筆清冊、':' 筆土地、')+report.people.length+' 列姓名彙整｜全部地號／建號對照',margin:[0,0,0,6]},
    {text:root.RegistryMulti.notice,fontSize:9,margin:[0,0,0,10]},
    {table:{headerRows:1,widths:cellWidths,body:[block.headers.map((value,column)=>({text:cellText(value,column),alignment:'center',fillColor:'#e4efed',bold:true})),...block.rows.map(row=>row.map((value,column)=>({text:cellText(value,column),alignment:column>=3?'right':'left'})))],heights:rowHeight,dontBreakRows:false},layout:matrixLayout});
  }

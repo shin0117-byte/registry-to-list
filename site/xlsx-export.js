@@ -7,7 +7,7 @@ function lines(value,width){return text(value).split('\n').reduce((n,line)=>n+Ma
 function build(snapshot,Excel,existing=null,sheetName='清冊'){
  const model=root.RegistryModel,fields=snapshot.fields,items=snapshot.rows,area=Number(fields.area)||0,summary=model.reviewSnapshot(snapshot);
  const mode=snapshot.exportMode||root.RegistryReview?.mode()||'work';
- const book=existing||new Excel.Workbook();if(!existing){book.creator='謄本轉清冊';book.title=[fields.district,fields.section,fields.parcel].map(text).join('')+'地號清冊';}
+ const book=existing||new Excel.Workbook();if(!existing){book.creator='謄本轉清冊';book.title=model.propertyTitle(fields);}
  const sheet=book.addWorksheet(sheetName,{views:[{showGridLines:false,state:'frozen',ySplit:6}],pageSetup:{paperSize:8,orientation:'portrait',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.39,right:.39,top:.39,bottom:.39,header:.15,footer:.2},printTitlesRow:'6:6'}});
  sheet.headerFooter.oddFooter='&C第 &P／&N 頁';
  // Keep serial, owner name and share compact; give the released space to addresses and notes.
@@ -20,9 +20,9 @@ function build(snapshot,Excel,existing=null,sheetName='清冊'){
   row.getCell(1).font={name:'Microsoft JhengHei',size,bold:size>=13};row.getCell(1).alignment={horizontal:center?'center':'left',vertical:'middle',wrapText:true};
   row.height=Math.min(409,Math.max(size>=13?28:23,lines(value,147)*(size+4)+6));return row;
  }
- mergedLine(book.title,16,true);
- mergedLine('土地總面積：'+text(fields.area||'—')+' m²（'+summary.landArea+' 坪）　'+text(fields.valuePeriod)+' 公告現值：'+text(fields.value||'—')+' 元／m²');
- mergedLine('使用分區：'+text(fields.zoning||'—')+'　使用地類別：'+text(fields.landCategory||'—'));
+ mergedLine(model.propertyTitle(fields),16,true);
+ mergedLine(model.propertyLabel(fields)+'總面積：'+text(fields.area||'—')+' m²（'+summary.landArea+' 坪）'+(model.propertyType(fields)==='land'?'　'+text(fields.valuePeriod)+' 公告現值：'+text(fields.value||'—')+' 元／m²':''));
+ mergedLine(model.propertyType(fields)==='building'?model.propertyDetails(fields).join('\n'):'使用分區：'+text(fields.zoning||'—')+'　使用地類別：'+text(fields.landCategory||'—'));
  mergedLine((fields.building?'補充資訊：'+text(fields.building):'依原謄本順序列示；相同組號為同一公同共有關係，共同持分每組計一次。')+(!summary.complete?'\n'+(mode==='formal'?'正式清冊版':'工作校對版')+'｜尚有 '+summary.reviewFieldCount+' 個欄位、'+summary.unconfirmedGroupCount+' 組關聯待核對':''));
  sheet.addRow([]).height=8;
  const head=sheet.addRow(headers);style(head,true);head.height=34;head.getCell(6).font={name:'Microsoft JhengHei',size:9,bold:true};
@@ -41,7 +41,7 @@ function build(snapshot,Excel,existing=null,sheetName='清冊'){
  if((snapshot.otherRights||[]).length){
   sheet.addRow([]).height=10;mergedLine('他項權利明細',13,true);
   const mapping=[[1,2],[3,3],[4,4],[5,6],[7,7],[8,8]];
-  const entries=[model.otherRightHeaders,...snapshot.otherRights.map(model.otherRightValues)];
+  const entries=[model.otherRightHeaders.map((value,index)=>model.propertyType(fields)==='building'&&index===5?'共同擔保地號／建號':value),...snapshot.otherRights.map(model.otherRightValues)];
   entries.forEach((values,index)=>{
    const row=sheet.addRow(Array(8).fill(null));style(row,index===0);let height=32;
    values.forEach((value,column)=>{

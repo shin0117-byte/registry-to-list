@@ -2,13 +2,13 @@
 'use strict';
 const clone=value=>JSON.parse(JSON.stringify(value));
 const single=snapshot=>{const {project,...data}=snapshot;return clone(data);};
-const key=fields=>[fields?.district,fields?.section,fields?.parcel].map(v=>String(v||'').replace(/\s/g,'')).join('|');
-const label=fields=>[fields?.district,fields?.section,fields?.parcel].filter(Boolean).join('')||'尚未填寫地號';
+const key=fields=>(fields?.propertyType==='building'?'building|':'')+[fields?.district,fields?.section,fields?.parcel].map(v=>String(v||'').replace(/\s/g,'')).join('|');
+const label=fields=>([fields?.district,fields?.section,fields?.parcel].filter(Boolean).join('')||'尚未填寫地號')+(fields?.propertyType==='building'?'建號':'');
 function ordered(project){
  const groups=new Map(),normalize=value=>String(value||'').normalize('NFKC').replace(/\s/g,'');
- const number=land=>{const m=normalize(land.snapshot.fields.parcel).match(/^(\d{1,4})(?:-(\d{1,4}))?$/);return m?[Number(m[1]),Number(m[2]||0)]:null;};
+ const number=land=>{const m=normalize(land.snapshot.fields.parcel).match(/^(\d{1,5})(?:-(\d{1,4}))?$/);return m?[Number(m[1]),Number(m[2]||0)]:null;};
  for(const land of project.lands){
-  const fields=land.snapshot.fields,group=JSON.stringify([normalize(fields.district),normalize(fields.section)]);
+  const fields=land.snapshot.fields,group=JSON.stringify([fields.propertyType||'land',normalize(fields.district),normalize(fields.section)]);
   if(!groups.has(group))groups.set(group,[]);groups.get(group).push(land);
  }
  const lands=[...groups.values()].flatMap(group=>group.sort((a,b)=>{const x=number(a),y=number(b);return x&&y?x[0]-y[0]||x[1]-y[1]:x?-1:y?1:0;}));
@@ -19,7 +19,7 @@ function projectTitle(project,now=new Date()){
  const first=project.lands[0];if(!first)throw new Error('請先加入土地清冊');
  const parts=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now),part=type=>parts.find(item=>item.type===type).value;
  const fields=first.snapshot.fields,district=String(fields.district||'').replace(/^([\u3400-\u9fff]{2,3}[縣市])(?:\1)+/,'$1');
- return [district,fields.section,fields.parcel].filter(Boolean).join('')+'地號等'+project.lands.length+'筆清冊'+part('year')+part('month')+part('day');
+ return [district,fields.section,fields.parcel].filter(Boolean).join('')+(fields.propertyType==='building'?'建號等':'地號等')+project.lands.length+'筆清冊'+part('year')+part('month')+part('day');
 }
 const hasData=snapshot=>Boolean(snapshot?.fields?.parcel||snapshot?.rows?.length);
 const empty=()=>({version:1,view:'single',activeKey:'',lands:[]});
@@ -88,9 +88,9 @@ function blocks(project){
  project=ordered(project);
  const report=matrix(project),lands=project.lands;if(!lands.length)return {...report,blocks:[]};
  const mixedDistricts=new Set(lands.map(land=>land.snapshot.fields.district||'')).size>1;
- const heading=land=>[mixedDistricts?land.snapshot.fields.district:'',land.snapshot.fields.section,land.snapshot.fields.parcel].filter(Boolean).join('\n');
- const headers=['次序','姓名','地址',...lands.flatMap(land=>[heading(land)+'\n持分',heading(land)+'\n坪數']),'個別坪數合計\n（全部土地）'];
- const rows=report.people.map((person,index)=>[String(index+1),person.name,person.address,...person.cells.flatMap(cell=>[cell.share,cell.area]),person.total]);
+ const heading=land=>[mixedDistricts?land.snapshot.fields.district:'',land.snapshot.fields.section,land.snapshot.fields.parcel+(land.snapshot.fields.propertyType==='building'?'建號':'')].filter(Boolean).join('\n');
+ const headers=['次序','姓名','地址',...lands.flatMap(land=>[heading(land)+'\n持分',heading(land)+'\n坪數']),lands.some(land=>land.snapshot.fields.propertyType==='building')?'個別坪數合計\n（同類清冊）':'個別坪數合計\n（全部土地）'];
+ const rows=report.people.map((person,index)=>[String(index+1),person.name,person.address,...person.cells.flatMap(cell=>[cell.share,cell.area]),(new Set(lands.map(land=>land.snapshot.fields.propertyType==='building'?'building':'land')).size>1?'—':person.total)]);
  const widths=lands.length===1?[5,13,36,17,12,17]:lands.length===2?[4,11,31,12,9,12,9,12]:[3,9,25,...lands.flatMap(()=>[30/lands.length,24/lands.length]),9];
  return {...report,blocks:[{headers,rows,widths}]};
 }

@@ -1,7 +1,7 @@
 (function(root){
  'use strict';
  const key='registry-scan-history-v1',currentKey='registry-draft';
- const fields=['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building'];
+ const fields=['district','section','parcel','area','value','valuePeriod','zoning','landCategory','building','propertyType','mainArea','accessoryArea','commonArea','buildingAddress','siteParcels','buildingUse','buildingMaterial','buildingDate','buildingFloor','buildingFloors','accessoryDetails','commonDetails'];
  const rightsKeys=['registrationSequence','kind','holder','creditRatio','amount','duration','collateralParcels','documentKey','sourcePageKey','sourceFileName'];
  const rowKeys=['name','id','address','numerator','denominator','date','reason','note','commonGroup','sequence','registrationSequence','documentKey','sourceOrder','sourceRecordCount','commonGroupLabel','manager','managerAddress','debtorName','sourcePageKey','sourceFileName','sourceConfidenceJson'];
  function sanitize(snapshot,includeProject=true){

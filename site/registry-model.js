@@ -100,5 +100,13 @@ function commonCellSpans(items){
  }
  return result;
 }
-root.RegistryModel={digits,ownerName,address,reason,compactNote,displayOwnerName,otherRightHeaders,otherRightValues,ownerColumnPercentages,date,displayDate,fraction,registration,summary,reviewFields,reviewRights,reviewSnapshot,legacyDraft,commonCellSpans};
+const propertyType=f=>f?.propertyType==='building'?'building':'land';
+const propertyLabel=f=>propertyType(f)==='building'?'建物':'土地';
+const propertyNumberLabel=f=>propertyType(f)==='building'?'建號':'地號';
+const propertyTitle=f=>[f?.district,f?.section,f?.parcel].map(str).join('')+propertyNumberLabel(f)+'清冊';
+function propertyDetails(f){
+ if(propertyType(f)!=='building')return [];
+ return ['建物門牌：'+(f.buildingAddress||'—')+'　坐落地號：'+(f.siteParcels||'—'),'主要用途：'+(f.buildingUse||'—')+'　主要建材：'+(f.buildingMaterial||'—')+'　層次／層數：'+(f.buildingFloor||'—')+'／'+(f.buildingFloors||'—')+'　建築完成日期：'+(f.buildingDate||'—'),'主建物：'+(f.mainArea||'—')+' m²　附屬建物：'+(f.accessoryArea||'—')+' m²　共有部分持分：'+(f.commonArea||'—')+' m²',...(f.accessoryDetails?['附屬建物：'+f.accessoryDetails]:[]),...(f.commonDetails?['共有部分：'+f.commonDetails]:[])];
+}
+root.RegistryModel={propertyType,propertyLabel,propertyNumberLabel,propertyTitle,propertyDetails,digits,ownerName,address,reason,compactNote,displayOwnerName,otherRightHeaders,otherRightValues,ownerColumnPercentages,date,displayDate,fraction,registration,summary,reviewFields,reviewRights,reviewSnapshot,legacyDraft,commonCellSpans};
 })(globalThis);
